@@ -1,7 +1,5 @@
 import cluster from "cluster";
 import * as dotenv from "dotenv";
-import { startMaster } from "./Master";
-import { startWorker } from "./Worker";
 
 // Load environment variables before we read configuration values derived from them.
 dotenv.config();
@@ -10,9 +8,11 @@ dotenv.config();
 async function main() {
   // Check if this is the primary (master) process
   if (cluster.isPrimary) {
+    const { startMaster } = await import("./Master");
     console.log("Starting master process...");
     await startMaster();
   } else {
+    const { startWorker } = await import("./Worker");
     // This is a worker process
     console.log("Starting worker process...");
     await startWorker();

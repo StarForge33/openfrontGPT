@@ -258,6 +258,8 @@ export interface PlayerUpdate {
   trainGold?: Gold;
   /** Cumulative piracy revenue: captured-ship payouts. */
   piracyGold?: Gold;
+  /** Cumulative base, production, domestic and foreign income, in that order. */
+  economyIncome?: number[];
   /** Cumulative gold received from all sources (workers, trade, ...). */
   goldEarned?: Gold;
   troops?: number;

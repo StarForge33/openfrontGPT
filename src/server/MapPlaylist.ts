@@ -20,6 +20,7 @@ import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import { ScheduledPublicGameType } from "@openfront/shared/WireSchemas";
 import { logger } from "./Logger";
 import { getMapLandTiles } from "./MapLandTiles";
+import { ServerEnv } from "./ServerEnv";
 
 const log = logger.child({});
 
@@ -138,6 +139,15 @@ export class MapPlaylist {
     this.scheduled++;
     const trusted = this.scheduled % TRUSTED_PUBLIC_EVERY === 0;
     const config = await this.rollConfig(type, trusted);
+    if (ServerEnv.isStandalone()) {
+      config.economy = { version: "industrial-v1" };
+      config.bots = 0;
+      config.difficulty = Difficulty.Medium;
+      config.trusted = false;
+      config.startingGold = 150_000;
+      config.goldMultiplier = 1;
+      return config;
+    }
     if (trusted) {
       config.trusted = true;
     }

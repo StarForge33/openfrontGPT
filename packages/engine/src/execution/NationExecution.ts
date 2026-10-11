@@ -79,6 +79,14 @@ export class NationExecution implements Execution {
   init(mg: Game) {
     this.mg = mg;
     this.attackRate = this.getAttackRate();
+    if (mg.config().industrialEconomy()) {
+      const d = mg.config().gameConfig().difficulty;
+      this.triggerRatio =
+        d === Difficulty.Easy ? 0.7 : d === Difficulty.Medium ? 0.65 : 0.55;
+      this.reserveRatio =
+        d === Difficulty.Easy ? 0.4 : d === Difficulty.Medium ? 0.45 : 0.35;
+      this.expandRatio = d === Difficulty.Easy ? 0.1 : 0.2;
+    }
     this.attackTick = this.random.nextInt(0, this.attackRate);
 
     if (!this.mg.hasPlayer(this.nation.playerInfo.id)) {
@@ -90,6 +98,13 @@ export class NationExecution implements Execution {
 
   private getAttackRate(): number {
     const { difficulty } = this.mg.config().gameConfig();
+    if (this.mg.config().industrialEconomy()) {
+      return difficulty === Difficulty.Easy
+        ? this.random.nextInt(120, 180)
+        : difficulty === Difficulty.Medium
+          ? this.random.nextInt(140, 180)
+          : this.random.nextInt(35, 55);
+    }
     switch (difficulty) {
       case Difficulty.Easy:
         return this.random.nextInt(65, 100); // Slower reactions

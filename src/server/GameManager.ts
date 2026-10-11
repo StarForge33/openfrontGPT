@@ -14,6 +14,7 @@ import { Logger } from "winston";
 import WebSocket from "ws";
 import { Client } from "./Client";
 import { GamePhase, GameServer, JoinResult } from "./GameServer";
+import { ServerEnv } from "./ServerEnv";
 import {
   noopMatchTelemetryEmitter,
   type MatchTelemetryEmitter,
@@ -100,6 +101,13 @@ export class GameManager {
           gameMode: GameMode.FFA,
           bots: 400,
           disabledUnits: [],
+          ...(ServerEnv.isStandalone()
+            ? {
+                economy: { version: "industrial-v1" as const },
+                difficulty: Difficulty.Medium,
+                bots: 0,
+              }
+            : {}),
           ...gameConfig,
         },
         creatorPersistentID,

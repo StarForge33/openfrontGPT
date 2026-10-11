@@ -118,9 +118,20 @@ export class PortExecution implements Execution {
     }
     const ports = this.mg
       .players()
-      .filter((p) => p !== this.port!.owner() && p.canTrade(this.port!.owner()))
+      .filter(
+        (p) =>
+          (this.mg.config().industrialEconomy() && p === this.port.owner()) ||
+          (p !== this.port.owner() && p.canTrade(this.port.owner())),
+      )
       .flatMap((p) => p.units(UnitType.Port))
       .filter((p) => {
+        if (
+          p === this.port ||
+          !p.isActive() ||
+          p.isUnderConstruction() ||
+          p.isMarkedForDeletion()
+        )
+          return false;
         for (const comp of sourceComponents) {
           if (this.mg.hasWaterComponent(p.tile(), comp)) return true;
         }

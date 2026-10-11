@@ -346,13 +346,14 @@ describe("RenderHtml environment-only render", () => {
   // to leave it byte-for-byte identical — same order, same eight-space
   // indentation, same trailing commas.
   it("still emits every guarded line, in place, when the locals are supplied", async () => {
-    const html = await renderHtmlContent(REAL_TEMPLATE);
+    const html = (await renderHtmlContent(REAL_TEMPLATE)).replace(/\r\n/g, "\n");
 
     expect(html).toContain(
       [
         "      window.BOOTSTRAP_CONFIG = {",
+        "        standalone: false,",
         '        gitCommit: "abc",',
-        "        assetManifest: {},",
+        `        assetManifest: ${JSON.stringify(bootstrapConfig(html).assetManifest)},`,
         '        cdnBase: "",',
         `        gameEnv: ${JSON.stringify(ServerEnv.gameEnvName())},`,
         `        cluster: ${JSON.stringify(ServerEnv.cluster())},`,

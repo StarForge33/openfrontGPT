@@ -373,6 +373,46 @@ export class BuildMenu extends LitElement implements Controller {
     return 0n;
   }
 
+  private renderIndustrialIncome(item: BuildItemDisplay) {
+    if (!this.game?.config().industrialEconomy()) return "";
+    const config = this.game.config();
+    const price = Number(this.cost(item));
+    if (item.unitType === UnitType.Factory) {
+      const rate = config.factoryIncomePerSecond();
+      return html`<span class="build-description" data-factory-economy
+        >+${renderNumber(rate * 60)}/мин · окупаемость
+        ${Math.ceil(price / rate / 60)} мин без торговли</span
+      >`;
+    }
+    if (item.unitType === UnitType.City || item.unitType === UnitType.Port) {
+      const factories =
+        this.game
+          .myPlayer()
+          ?.units(UnitType.Factory)
+          .filter((u) => !u.isUnderConstruction())
+          .reduce((sum, u) => sum + u.level(), 0) ?? 0;
+      const multiplier =
+        config.factoryIncomePerSecond() /
+        config.economyRules().factoryGoldPerSecond;
+      const capacity = Math.max(
+        factories * config.factoryIncomePerSecond(),
+        item.unitType === UnitType.Port
+          ? config.economyRules().portTradeGoldPerSecond * multiplier
+          : 0,
+      );
+      const domestic = capacity / 2;
+      return html`<span class="build-description"
+        >Перевозки: до +${renderNumber(domestic * 60)}/мин внутри,
+        +${renderNumber(capacity * 60)}/мин с соседями.
+        ${capacity > 0
+          ? `Окупаемость от ${Math.ceil(price / capacity / 60)} мин при свободной мощности.`
+          : "Для дохода нужен завод и маршрут."}
+        Общая мощность делится между маршрутами.</span
+      >`;
+    }
+    return "";
+  }
+
   public count(item: BuildItemDisplay): string {
     const player = this.game?.myPlayer();
     if (!player) {
@@ -445,6 +485,7 @@ export class BuildMenu extends LitElement implements Controller {
                       >${item.description &&
                       translateText(item.description)}</span
                     >
+                    ${this.renderIndustrialIncome(item)}
                     <span class="build-cost" translate="no">
                       ${renderNumber(
                         this.game && this.game.myPlayer() ? this.cost(item) : 0,

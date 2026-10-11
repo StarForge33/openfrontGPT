@@ -22,6 +22,9 @@ const JwksSchema = z.object({
 });
 
 export class ServerEnv {
+  static isStandalone(): boolean {
+    return process.env.STANDALONE === "true";
+  }
   private static readonly gameEnv: GameEnv = parseGameEnv(process.env.GAME_ENV);
   private static publicKey: JWK | null = null;
 
@@ -149,7 +152,7 @@ export class ServerEnv {
     return ServerEnv.workerPortByIndex(ServerEnv.workerIndex(gameID));
   }
   static workerPortByIndex(index: number): number {
-    return 3001 + index;
+    return Number(process.env.SERVER_PORT ?? 3000) + 1 + index;
   }
   // Mint a game id under this deployment's instance letter.
   static generateGameId(): GameID {

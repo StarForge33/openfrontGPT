@@ -378,6 +378,13 @@ export interface Player extends PlayerLike {
   // piracy, conquest, donations). Incremented inside addGold(); surfaced on
   // the live PlayerUpdate for the leaderboard "Gold Income/min" column.
   goldEarned(): Gold;
+  accrueIndustrialEconomy(): void;
+  addEconomyGold(
+    source: "base" | "production" | "domestic" | "foreign",
+    gold: Gold,
+    tile?: TileRef,
+  ): void;
+  settleTradeGold(requested: Gold, domestic: boolean, tile?: TileRef): Gold;
   troops(): number;
   setTroops(troops: number): void;
   addTroops(troops: number): void;

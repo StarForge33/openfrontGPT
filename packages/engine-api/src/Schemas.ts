@@ -244,6 +244,26 @@ export const PoolConfigSchema = z
 export type PoolConfig = z.infer<typeof PoolConfigSchema>;
 
 export const GameConfigSchema = z.object({
+  // Missing on historical replays: preserve the original rules for those.
+  economy: z
+    .object({
+      version: z.literal("industrial-v1"),
+      baseGoldPerSecond: zb
+        .uint({ min: 10, max: 10000 })
+        .optional(),
+      factoryGoldPerSecond: zb
+        .uint({ min: 10, max: 10000 })
+        .optional(),
+      portTradeGoldPerSecond: zb
+        .uint({ min: 10, max: 10000 })
+        .optional(),
+    })
+    .refine(
+      (rules) => [rules.baseGoldPerSecond, rules.factoryGoldPerSecond, rules.portTradeGoldPerSecond]
+        .every(rate => rate === undefined || rate % 10 === 0),
+      "Income rates must be multiples of 10 gold per second",
+    )
+    .optional(),
   gameMap: z.enum(GameMapType),
   difficulty: z.enum(Difficulty),
   donateGold: z.boolean(), // Configures donations to humans only

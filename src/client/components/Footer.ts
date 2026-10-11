@@ -1,6 +1,7 @@
 import { assetUrl } from "@openfront/shared/AssetUrls";
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { ClientEnv } from "../ClientEnv";
 import { composeVersionDisplay, desktopVersion } from "../DesktopShell";
 import { currentGameVersion } from "../GameVersion";
 import "./SteamWishlistButton";
@@ -30,6 +31,21 @@ export class Footer extends LitElement {
   }
 
   render() {
+    if (ClientEnv.isStandalone())
+      return html`<footer
+        class="[.in-game_&]:hidden relative border-t border-white/10 bg-zinc-900 py-4 pr-16 text-center text-xs text-white/60"
+      >
+        OpenFront Industrial · ${this.versionLabel} · © OpenFront and
+        Contributors ·
+        <a
+          href="https://github.com/StarForge33/openfrontGPT"
+          class="underline text-malibu-blue"
+          target="_blank"
+          rel="noopener"
+          >Исходный код и лицензии</a
+        >
+        <lang-selector class="absolute right-4 top-2"></lang-selector>
+      </footer>`;
     return html`
       <footer
         class="[.in-game_&]:hidden bg-zinc-900/90 backdrop-blur-md flex flex-col items-center justify-center gap-1 pt-1 pb-3 text-white/50 w-full border-t border-white/10 shrink-0 relative z-50 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-0"

@@ -63,7 +63,7 @@ import {
 @customElement("host-lobby-modal")
 export class HostLobbyModal extends BaseModal {
   @state() private selectedMap: GameMapType = GameMapType.World;
-  @state() private selectedDifficulty: Difficulty = Difficulty.Easy;
+  @state() private selectedDifficulty: Difficulty = Difficulty.Medium;
   @state() private nations: number = 0;
   @state() private defaultNationCount: number = 0;
   @state() private gameMode: GameMode = GameMode.FFA;
@@ -73,7 +73,7 @@ export class HostLobbyModal extends BaseModal {
     super();
     this.id = "page-host-lobby";
   }
-  @state() private bots: number = 400;
+  @state() private bots: number = 0;
   @state() private spawnImmunity: boolean = false;
   @state() private spawnImmunityDurationMinutes: number | undefined = undefined;
   @state() private infiniteGold: boolean = false;
@@ -294,6 +294,7 @@ export class HostLobbyModal extends BaseModal {
   // one-way (the server rejects unlisting), so the Private segment goes away
   // once the lobby is listed.
   private renderVisibilityToggle() {
+    if (ClientEnv.isStandalone()) return nothing;
     const segment = (labelKey: string, isPublic: boolean) => html`
       <button
         class="px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full transition-all ${this
@@ -648,7 +649,7 @@ export class HostLobbyModal extends BaseModal {
               },
               difficulty: {
                 selected: this.selectedDifficulty,
-                disabled: this.nations === 0,
+                disabled: this.nations === 0 && this.bots === 0,
               },
               gameMode: {
                 selected: this.gameMode,
@@ -714,7 +715,7 @@ export class HostLobbyModal extends BaseModal {
                   // Host cheats and public listing are mutually exclusive
                   // (the server rejects both combinations), so the controls
                   // disappear while the lobby is listed.
-                  ...(this.publiclyListed
+                  ...(this.publiclyListed || ClientEnv.isStandalone()
                     ? []
                     : [
                         {
@@ -727,7 +728,10 @@ export class HostLobbyModal extends BaseModal {
               },
               hostCheats: {
                 titleKey: "host_modal.host_cheats",
-                visible: this.hostCheatsEnabled && !this.publiclyListed,
+                visible:
+                  this.hostCheatsEnabled &&
+                  !this.publiclyListed &&
+                  !ClientEnv.isStandalone(),
                 toggles: [
                   {
                     labelKey: "game_settings.infinite_gold",
@@ -1003,7 +1007,7 @@ export class HostLobbyModal extends BaseModal {
 
     // Reset all transient form state to ensure clean slate
     this.selectedMap = GameMapType.World;
-    this.selectedDifficulty = Difficulty.Easy;
+    this.selectedDifficulty = Difficulty.Medium;
     this.nations = 0;
     this.defaultNationCount = 0;
     this.gameMode = GameMode.FFA;
@@ -1634,6 +1638,7 @@ export class HostLobbyModal extends BaseModal {
       new CustomEvent("update-game-config", {
         detail: {
           config: {
+            economy: { version: "industrial-v1" },
             gameMap: this.selectedMap,
             gameMapSize: this.compactMap
               ? GameMapSize.Compact
@@ -1696,21 +1701,24 @@ export class HostLobbyModal extends BaseModal {
               ? (this.parseAllowedPublicIds() ?? [])
               : [],
             waterNukes: this.waterNukes ? true : null,
-            hostCheats: this.hostCheatsEnabled
-              ? {
-                  infiniteGold: this.hostCheatInfiniteGold || undefined,
-                  infiniteTroops: this.hostCheatInfiniteTroops || undefined,
-                  goldMultiplier:
-                    this.hostCheatGoldMultiplier === true
-                      ? this.hostCheatGoldMultiplierValue
-                      : null,
-                  startingGold:
-                    this.hostCheatStartingGold === true &&
-                    this.hostCheatStartingGoldValue !== undefined
-                      ? Math.round(this.hostCheatStartingGoldValue * 1_000_000)
-                      : null,
-                }
-              : undefined,
+            hostCheats:
+              this.hostCheatsEnabled && !ClientEnv.isStandalone()
+                ? {
+                    infiniteGold: this.hostCheatInfiniteGold || undefined,
+                    infiniteTroops: this.hostCheatInfiniteTroops || undefined,
+                    goldMultiplier:
+                      this.hostCheatGoldMultiplier === true
+                        ? this.hostCheatGoldMultiplierValue
+                        : null,
+                    startingGold:
+                      this.hostCheatStartingGold === true &&
+                      this.hostCheatStartingGoldValue !== undefined
+                        ? Math.round(
+                            this.hostCheatStartingGoldValue * 1_000_000,
+                          )
+                        : null,
+                  }
+                : undefined,
           } satisfies GameConfigPatch,
         },
         bubbles: true,

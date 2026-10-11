@@ -97,8 +97,8 @@ type StartPreparation = {
 
 const DEFAULT_OPTIONS = {
   selectedMap: GameMapType.World,
-  selectedDifficulty: Difficulty.Easy,
-  bots: 400,
+  selectedDifficulty: Difficulty.Medium,
+  bots: 0,
   infiniteGold: false,
   infiniteTroops: false,
   compactMap: false,
@@ -504,7 +504,7 @@ export class SinglePlayerModal extends BaseModal {
               },
               difficulty: {
                 selected: this.selectedDifficulty,
-                disabled: this.nations === 0,
+                disabled: this.nations === 0 && this.bots === 0,
               },
               gameMode: {
                 selected: this.gameMode,
@@ -1140,6 +1140,7 @@ export class SinglePlayerModal extends BaseModal {
                 },
               ],
               config: {
+                economy: { version: "industrial-v1" },
                 gameMap: this.selectedMap,
                 gameMapSize: this.compactMap
                   ? GameMapSize.Compact

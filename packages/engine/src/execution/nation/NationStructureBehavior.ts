@@ -491,6 +491,13 @@ export class NationStructureBehavior {
     const hasCoastalTiles = this._sharedWaterComponents !== null;
 
     const missileSilosEnabled = !config.isUnitDisabled(UnitType.MissileSilo);
+    if (
+      config.industrialEconomy?.() &&
+      this.player.unitsOwned(UnitType.Factory) === 0 &&
+      !config.isUnitDisabled(UnitType.Factory) &&
+      this.maybeSpawnStructure(UnitType.Factory)
+    )
+      return true;
 
     // High-starting-gold Hard/Impossible nations build a SAM first so their
     // next structures get SAM coverage and aren't clustered under the same nuke target.
@@ -640,6 +647,7 @@ export class NationStructureBehavior {
     if (
       type === UnitType.Factory &&
       hasCoastalTiles &&
+      !gameConfig.industrialEconomy?.() &&
       !gameConfig.isUnitDisabled(UnitType.Port)
     ) {
       ratio *= FACTORY_COASTAL_RATIO_MULTIPLIER;
@@ -668,6 +676,19 @@ export class NationStructureBehavior {
 
   private maybeSpawnStructure(type: UnitType): boolean {
     const game = this.game;
+    if (
+      game.config().industrialEconomy?.() &&
+      game.config().gameConfig().difficulty === Difficulty.Hard &&
+      type === UnitType.Factory
+    ) {
+      // Evaluate the remaining useful investment horizon without receiving
+      // extra gold or population. Prefer logistics to a factory whose next
+      // level would take too long to repay.
+      const paybackSeconds =
+        Number(this.cost(type)) / game.config().factoryIncomePerSecond();
+      const horizonSeconds = Math.max(360, 3600 - game.ticks() / 10);
+      if (paybackSeconds > horizonSeconds) return false;
+    }
     const perceivedCost = this.getPerceivedCost(type);
     if (this.player.gold() < perceivedCost) {
       return false;

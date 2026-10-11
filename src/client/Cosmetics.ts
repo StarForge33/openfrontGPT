@@ -853,6 +853,7 @@ export function invalidateCosmetics(): void {
 }
 
 export async function fetchCosmetics(): Promise<Cosmetics | null> {
+  if (window.BOOTSTRAP_CONFIG?.standalone) return null;
   if (__cosmetics !== null) {
     return __cosmetics;
   }

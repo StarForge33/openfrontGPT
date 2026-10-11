@@ -11,6 +11,7 @@ import { GameConfig } from "@openfront/engine-api/Schemas";
 import { pow } from "../DetMath";
 import { DoomsdayClockSpeed } from "../game/DoomsdayClock";
 import { assertNever } from "../Util";
+import { INDUSTRIAL_ECONOMY } from "./IndustrialEconomy";
 
 export interface NukeMagnitude {
   inner: number;
@@ -159,6 +160,21 @@ export class Config {
     return this._gameConfig;
   }
 
+  industrialEconomy(): boolean {
+    return this._gameConfig.economy?.version === "industrial-v1";
+  }
+
+  economyRules() {
+    return { ...INDUSTRIAL_ECONOMY, ...this._gameConfig.economy };
+  }
+
+  factoryIncomePerSecond(): number {
+    return (
+      this.economyRules().factoryGoldPerSecond *
+      (this._gameConfig.goldMultiplier ?? 1)
+    );
+  }
+
   cityTroopIncrease(): number {
     return 250_000;
   }
@@ -267,6 +283,7 @@ export class Config {
 
   private hasInfiniteTroopsFor(player: PlayerLike): boolean {
     if (this.infiniteTroops()) return true;
+    if (this.industrialEconomy()) return false;
     return (
       (this._gameConfig.hostCheats?.infiniteTroops ?? false) &&
       player.isLobbyCreator()
@@ -335,6 +352,7 @@ export class Config {
             .reduce((a, b) => a + b, 0) *
             this.cityTroopIncrease();
 
+    if (this.industrialEconomy()) return maxTroops;
     if (player.type() === PlayerType.Bot) {
       return maxTroops / 3;
     }
@@ -365,6 +383,15 @@ export class Config {
     const ratio = 1 - player.troops() / max;
     toAdd *= ratio;
 
+    if (this.industrialEconomy()) {
+      return (
+        Math.min(
+          player.troops() +
+            (toAdd * this.economyRules().troopGrowthPercent) / 100,
+          max,
+        ) - player.troops()
+      );
+    }
     if (player.type() === PlayerType.Bot) {
       toAdd *= 0.5;
     }

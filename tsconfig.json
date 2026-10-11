@@ -3,6 +3,11 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "paths": {
+      "@openfront/engine/*": ["./packages/engine/src/*"],
+      "@openfront/engine-api/*": ["./packages/engine-api/src/*"],
+      "@openfront/engine-lib/*": ["./packages/engine-lib/src/*"],
+      "@openfront/shared/*": ["./packages/shared/src/*"],
+      "@openfront/zbin": ["./packages/zbin/src/index.ts"],
       "resources/*": ["./resources/*"],
       "src/*": ["./src/*"]
     }

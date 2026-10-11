@@ -43,8 +43,8 @@ function cardClass(active: boolean, extra = ""): string {
 const CARD_LABEL_CLASS =
   "text-xs uppercase font-bold tracking-wider leading-tight break-words hyphens-auto";
 
-const DIFFICULTY_OPTIONS = Object.entries(Difficulty).filter(([key]) =>
-  isNaN(Number(key)),
+const DIFFICULTY_OPTIONS = Object.entries(Difficulty).filter(
+  ([key]) => isNaN(Number(key)) && key !== "Impossible",
 ) as Array<[string, Difficulty]>;
 const TEAM_COUNT_OPTIONS: TeamCountConfig[] = [
   2,
@@ -458,7 +458,7 @@ export class GameConfigSettings extends LitElement {
           "bg-green-500/20",
           "difficulty.difficulty",
           html`
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="grid grid-cols-3 gap-4">
               ${DIFFICULTY_OPTIONS.map(([key, value]) => {
                 const isSelected = settings.difficulty.selected === value;
                 const isDisabled = settings.difficulty.disabled;

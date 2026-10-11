@@ -26,6 +26,7 @@ import { setNoStoreHeaders } from "./NoStoreHeaders";
 import { startPolling } from "./PollingLoop";
 import { renderAppShell } from "./RenderHtml";
 import { ServerEnv } from "./ServerEnv";
+import { installStandaloneSession } from "./StandaloneSession";
 import { applyStaticAssetCacheControl } from "./StaticAssetCache";
 
 const playlist = new MapPlaylist();
@@ -40,6 +41,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 app.use(express.json());
+if (ServerEnv.isStandalone()) installStandaloneSession(app);
 
 // Serve the shared app shell for the root document.
 app.use(async (req, res, next) => {
@@ -164,7 +166,7 @@ export async function startMaster() {
 
   // A server that registers schedules nothing until the API calls it open: a
   // mistyped letter must not mint lobbies under a letter routed elsewhere.
-  const registers = checkinBody(0) !== null;
+  const registers = !ServerEnv.isStandalone() && checkinBody(0) !== null;
   lobbyService = new MasterLobbyService(playlist, log, registers);
 
   const INSTANCE_ID =
@@ -181,7 +183,7 @@ export async function startMaster() {
   // workers fork so the first roster normally lands before scheduling
   // begins; until it does, and whenever it stops, the master schedules its
   // own lobbies exactly as it does without a coordinator.
-  const hello = checkinBody(0);
+  const hello = ServerEnv.isStandalone() ? null : checkinBody(0);
   const coordinator = coordinatorUrl(registeredSite());
   if (coordinator !== null && hello !== null) {
     log.info(`Joining lobby coordinator at ${coordinator}`);
@@ -241,7 +243,7 @@ export async function startMaster() {
     );
   });
 
-  const PORT = 3000;
+  const PORT = Number(process.env.SERVER_PORT ?? 3000);
   server.listen(PORT, () => {
     log.info(`Master HTTP server listening on port ${PORT}`);
   });

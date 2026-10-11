@@ -34,7 +34,7 @@ COPY packages ./packages
 # container build runs build-prod from a copied tree.
 COPY scripts ./scripts
 
-ARG GIT_COMMIT=unknown
+ARG GIT_COMMIT=a15138358930c10241e9ceb4be1ce3389477e970
 ENV GIT_COMMIT="$GIT_COMMIT"
 RUN npm run build-prod
 
@@ -97,7 +97,7 @@ COPY src ./src
 COPY packages ./packages
 
 
-ARG GIT_COMMIT=unknown
+ARG GIT_COMMIT=a15138358930c10241e9ceb4be1ce3389477e970
 RUN echo "$GIT_COMMIT" > static/commit.txt
 
 ENV GIT_COMMIT="$GIT_COMMIT"
@@ -114,4 +114,6 @@ else
 fi
 EOF
 RUN chmod +x /usr/local/bin/start.sh
-ENTRYPOINT ["/usr/local/bin/start.sh"]
+COPY deploy ./deploy
+RUN sed -i 's/\r$//' deploy/start-render.sh && chmod +x deploy/start-render.sh
+ENTRYPOINT ["/usr/src/app/deploy/start-render.sh"]

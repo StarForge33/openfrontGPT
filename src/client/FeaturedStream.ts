@@ -1,6 +1,7 @@
 import { LiveStream, StreamsFeed } from "@openfront/shared/ApiSchemas";
 import { LitElement, html } from "lit";
 import { customElement, state } from "lit/decorators.js";
+import { ClientEnv } from "./ClientEnv";
 import { crazyGamesSDK } from "./CrazyGamesSDK";
 import { isDesktopShell } from "./DesktopShell";
 import { broadcastKey, streamsFeed, watchUrl } from "./StreamsFeed";
@@ -162,6 +163,7 @@ export class FeaturedStream extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    if (ClientEnv.isStandalone()) return;
     const saved = localStorage.getItem(CORNER_KEY);
     if (saved === "tl" || saved === "tr" || saved === "bl" || saved === "br")
       this.corner = saved;

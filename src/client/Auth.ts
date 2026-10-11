@@ -18,6 +18,7 @@ export type UserAuth = { jwt: string; claims: TokenPayload } | false;
 const PERSISTENT_ID_KEY = "player_persistent_id";
 
 let __jwt: string | null = null;
+let industrialSessionRequest: Promise<string> | null = null;
 let __refreshPromise: Promise<void> | null = null;
 let __expiresAt: number = 0;
 
@@ -384,6 +385,7 @@ export function isSessionActive(sub: string): boolean {
 export async function userAuth(
   shouldRefresh: boolean = true,
 ): Promise<UserAuth> {
+  if (ClientEnv.isStandalone?.()) return false;
   try {
     const jwt = __jwt;
     if (!jwt) {
@@ -765,6 +767,43 @@ export async function sendMagicLink(email: string): Promise<boolean> {
 
 // WARNING: DO NOT EXPOSE THIS ID
 export async function getPlayToken(): Promise<string> {
+  if (ClientEnv.isStandalone?.()) {
+    const stored = localStorage.getItem("industrial_session");
+    if (stored) {
+      try {
+        const claims = decodeJwt(stored);
+        if (
+          claims.exp &&
+          claims.exp * 1000 > Date.now() + 60_000 &&
+          claims.sub
+        ) {
+          localStorage.setItem(PERSISTENT_ID_KEY, claims.sub);
+          return stored;
+        }
+      } catch {
+        /* Renew an expired or malformed local session. */
+      }
+    }
+    if (industrialSessionRequest) return industrialSessionRequest;
+    industrialSessionRequest = (async () => {
+      const response = await fetch("/api/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: localStorage.getItem("industrial_session"),
+        }),
+      });
+      if (!response.ok)
+        throw new Error("Не удалось подключиться к серверу. Попробуйте снова.");
+      const session = await response.json();
+      localStorage.setItem("industrial_session", session.token);
+      localStorage.setItem(PERSISTENT_ID_KEY, session.persistentId);
+      return session.token as string;
+    })().finally(() => {
+      industrialSessionRequest = null;
+    });
+    return industrialSessionRequest;
+  }
   const result = await userAuth();
   if (result !== false) return result.jwt;
   return getPersistentIDFromLocalStorage();

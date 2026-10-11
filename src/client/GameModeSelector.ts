@@ -556,6 +556,7 @@ export class GameModeSelector extends LitElement {
   }
 
   private openLobbyFeed(refreshList = false) {
+    if (ClientEnv.isStandalone()) return;
     this.feedWanted = true;
     this.feedGaveUp = false;
     if (lobbyFeedSuspended(this.desktopSessionState)) {
@@ -648,6 +649,58 @@ export class GameModeSelector extends LitElement {
   }
 
   render() {
+    if (ClientEnv.isStandalone())
+      return html` <section
+        class="mx-auto w-full max-w-3xl px-4 pb-6"
+        aria-label="Режимы игры"
+      >
+        <p
+          class="mb-2 text-xs font-bold uppercase tracking-wider text-malibu-blue"
+        >
+          OpenFront Industrial
+        </p>
+        <h1 class="mb-3 text-3xl font-bold text-white">
+          Построй экономику. Измени границы.
+        </h1>
+        <p class="mb-6 text-white/70">
+          Заводы приносят золото самостоятельно. Железные дороги и корабли
+          увеличивают прибыль, а торговля с соседями приносит больше всего.
+        </p>
+        <div class="mb-4 h-16">
+          ${this.renderSmallActionCard(
+            "Играть с ботами",
+            this.openSinglePlayerModal,
+            PRIMARY_ACTION,
+          )}
+        </div>
+        <div class="grid h-16 grid-cols-2 gap-4">
+          ${this.renderSmallActionCard(
+            "Создать комнату",
+            this.openHostLobby,
+            SECONDARY_ACTION,
+            undefined,
+            true,
+          )}
+          ${this.renderSmallActionCard(
+            "Войти в комнату",
+            this.openJoinLobby,
+            SECONDARY_ACTION,
+            undefined,
+            true,
+          )}
+        </div>
+        <p class="mt-5 text-sm text-white/60">
+          Три сложности · одинаковые ресурсы для всех · оригинальные карты и
+          управление
+        </p>
+        <a
+          class="mt-4 inline-block text-sm text-malibu-blue underline focus-visible:outline focus-visible:outline-2"
+          href="https://github.com/StarForge33/openfrontGPT"
+          target="_blank"
+          rel="noopener"
+          >Исходный код · AGPL-3.0 · независимая версия OpenFront</a
+        >
+      </section>`;
     const ffa = this.lobbies?.games?.["ffa"]?.[0];
     const teams = this.lobbies?.games?.["team"]?.[0];
     const special = this.lobbies?.games?.["special"]?.[0];

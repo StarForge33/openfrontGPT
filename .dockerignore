@@ -16,3 +16,6 @@ coverage*
 tests/
 scripts/replay/
 scripts/split-packages/
+
+.tools/
+artifacts/

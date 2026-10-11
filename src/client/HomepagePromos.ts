@@ -1,6 +1,7 @@
 import { LitElement } from "lit";
 import { customElement } from "lit/decorators.js";
 import { adGatekeeper } from "./AdGatekeeper";
+import { ClientEnv } from "./ClientEnv";
 
 // ─── Gutter Ads ──────────────────────────────────────────────────────────────
 
@@ -50,6 +51,7 @@ export class HomepagePromos extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    if (ClientEnv.isStandalone()) return;
     document.addEventListener("userMeResponse", this.onUserMeResponse);
     document.addEventListener("join-lobby", this.onJoinLobby);
     document.addEventListener("leave-lobby", this.onLeaveLobby);

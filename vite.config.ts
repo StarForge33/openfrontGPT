@@ -1,8 +1,3 @@
-import {
-  type AssetManifest,
-  buildAssetUrl,
-} from "@openfront/shared/AssetPaths";
-import { rewriteAssetsForCdn } from "@openfront/shared/AssetUrls";
 import tailwindcss from "@tailwindcss/vite";
 import fs from "fs";
 import http from "http";
@@ -12,6 +7,11 @@ import { fileURLToPath } from "url";
 import { defineConfig, loadEnv, type Plugin } from "vite";
 import { createHtmlPlugin } from "vite-plugin-html";
 import { configDefaults } from "vitest/config";
+import {
+  type AssetManifest,
+  buildAssetUrl,
+} from "./packages/shared/src/AssetPaths";
+import { rewriteAssetsForCdn } from "./packages/shared/src/AssetUrls";
 import {
   buildPublicAssetManifest,
   copyRootPublicFiles,
@@ -180,6 +180,7 @@ function randomWorkerCreateProxy(numWorkers: number): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  const serverPort = Number(env.SERVER_PORT ?? 3000);
   const isProduction = mode === "production";
   // Dev identity: the same INSTANCE_LETTER / NUM_WORKERS defaults the dev
   // server boots with (ServerEnv), so the dev-served index.html carries the
@@ -216,6 +217,7 @@ export default defineConfig(({ mode }) => {
     assetManifest: JSON.stringify(assetManifest),
     cdnBase: JSON.stringify(cdnBase),
     gameEnv: JSON.stringify(env.GAME_ENV ?? "dev"),
+    standalone: JSON.stringify(env.STANDALONE === "true"),
     cluster: devClusterJson,
     instanceLetter: JSON.stringify(devInstanceLetter),
     turnstileSiteKey: JSON.stringify(
@@ -442,13 +444,13 @@ export default defineConfig(({ mode }) => {
       open: process.env.SKIP_BROWSER_OPEN !== "true",
       proxy: {
         "/lobbies": {
-          target: "ws://localhost:3000",
+          target: `ws://127.0.0.1:${serverPort}`,
           ws: true,
           changeOrigin: true,
         },
         // Worker proxies
         "/w0": {
-          target: "ws://localhost:3001",
+          target: `ws://127.0.0.1:${serverPort + 1}`,
           ws: true,
           secure: false,
           changeOrigin: true,
@@ -456,7 +458,7 @@ export default defineConfig(({ mode }) => {
           rewrite: (path) => path.replace(/^\/w0/, ""),
         },
         "/w1": {
-          target: "ws://localhost:3002",
+          target: `ws://127.0.0.1:${serverPort + 2}`,
           ws: true,
           secure: false,
           changeOrigin: true,
@@ -464,8 +466,12 @@ export default defineConfig(({ mode }) => {
           rewrite: (path) => path.replace(/^\/w1/, ""),
         },
         // API proxies
+        "/api/create_game": {
+          target: `http://127.0.0.1:${serverPort + 1}`,
+          changeOrigin: true,
+        },
         "/api": {
-          target: "http://localhost:3000",
+          target: `http://127.0.0.1:${serverPort}`,
           changeOrigin: true,
           secure: false,
         },

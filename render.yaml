@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: openfront-industrial
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    numInstances: 1
+    autoDeployTrigger: off
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: STANDALONE
+        value: "true"
+      - key: NUM_WORKERS
+        value: "1"
+      - key: INSTANCE_LETTER
+        value: a
+      - key: GAME_ENV
+        value: prod
+      - key: SESSION_SECRET
+        generateValue: true

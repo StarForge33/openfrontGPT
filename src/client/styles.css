@@ -754,3 +754,26 @@ unit-display .tutorial-highlight::after {
 .remove-player-btn:hover {
   background: #ef4444;
 }
+
+/* The independent fork provides local guest rooms, without upstream commerce. */
+.industrial-standalone
+  :is(
+    [data-page="page-account"],
+    [data-page="page-item-store"],
+    [data-page="page-inventory"],
+    [data-page="page-clan"],
+    [data-page="page-clans"],
+    [data-page="page-leaderboard"],
+    [data-page="page-news"],
+    nav-account-menu,
+    homepage-promos,
+    featured-stream,
+    streaming-now,
+    news-box,
+    steam-wishlist,
+    steam-wishlist-button,
+    #adBanner,
+    #sticky-bottom-ad
+  ) {
+  display: none !important;
+}

@@ -33,6 +33,7 @@ import {
 } from "@openfront/engine-api/game/GameUpdates";
 import { ReadonlyTileSet } from "@openfront/engine-api/game/ReadViews";
 import { ClientID } from "@openfront/engine-api/Schemas";
+import { settleIndustrialTrade } from "@openfront/engine-lib/configuration/IndustrialEconomy";
 import { andFN, manhattanDistFN } from "@openfront/engine-lib/game/GameMapImpl";
 import { TileSet } from "@openfront/engine-lib/game/TileSet";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
@@ -147,6 +148,9 @@ export class PlayerImpl implements Player {
   private _trainGold: bigint = 0n;
   /** Cumulative piracy revenue: payouts for captured trade ships. */
   private _piracyGold: bigint = 0n;
+  private _economyIncome: [bigint, bigint, bigint, bigint] = [0n, 0n, 0n, 0n];
+  private _tradeCredits = 0n;
+  private _economyWire: number[] | undefined;
   /** Cumulative gold received from all sources (incremented in addGold). */
   private _goldEarned: bigint = 0n;
 
@@ -396,6 +400,9 @@ export class PlayerImpl implements Player {
       tradeGold: this._tradeGold,
       trainGold: this._trainGold,
       piracyGold: this._piracyGold,
+      economyIncome: this.mg.config().industrialEconomy()
+        ? this._economyWire
+        : undefined,
       goldEarned: this._goldEarned,
       troops: this.troops(),
       allies: allies,
@@ -1337,6 +1344,65 @@ export class PlayerImpl implements Player {
     return this._goldEarned;
   }
 
+  addEconomyGold(
+    source: "base" | "production" | "domestic" | "foreign",
+    gold: Gold,
+    tile?: TileRef,
+  ): void {
+    if (gold <= 0n) return;
+    const index = { base: 0, production: 1, domestic: 2, foreign: 3 }[source];
+    this._economyIncome[index] += gold;
+    this.addGold(gold, tile);
+  }
+
+  accrueIndustrialEconomy(): void {
+    const config = this.mg.config();
+    if (!config.industrialEconomy()) return;
+    const rules = config.economyRules();
+    let factoryLevels = 0;
+    let portLevels = 0;
+    for (const u of this.units()) {
+      if (!u.isActive() || u.isUnderConstruction()) continue;
+      if (u.type() === UnitType.Factory) factoryLevels += u.level();
+      if (u.type() === UnitType.Port) portLevels += u.level();
+    }
+    const multiplier = config.goldMultiplier();
+    const production = BigInt(
+      Math.floor(
+        (factoryLevels * rules.factoryGoldPerSecond * multiplier) / 10,
+      ),
+    );
+    const portCapacity = BigInt(
+      Math.floor((portLevels * rules.portTradeGoldPerSecond * multiplier) / 10),
+    );
+    const capacity = production > portCapacity ? production : portCapacity;
+    this.addEconomyGold("production", production);
+    this.mg.stats().goldWork(this, production);
+    const cap = capacity * BigInt(rules.tradeBufferSeconds * 10);
+    this._tradeCredits =
+      this._tradeCredits + capacity > cap ? cap : this._tradeCredits + capacity;
+    // Only send the income breakdown once per second, avoiding four new
+    // counters for every player on every render tick.
+    if (this.mg.ticks() % 10 === 0 || this._economyWire === undefined) {
+      this._economyWire = this._economyIncome.map(Number);
+    }
+  }
+
+  settleTradeGold(requested: Gold, domestic: boolean, tile?: TileRef): Gold {
+    if (!this.mg.config().industrialEconomy()) {
+      this.addGold(requested, tile);
+      return requested;
+    }
+    const { gold, credits } = settleIndustrialTrade(
+      this._tradeCredits,
+      requested,
+      domestic,
+    );
+    this._tradeCredits = credits;
+    this.addEconomyGold(domestic ? "domestic" : "foreign", gold, tile);
+    return gold;
+  }
+
   addGold(toAdd: Gold, tile?: TileRef): void {
     this._gold += toAdd;
     // Every gold grant flows through here (workers, trade, trains, piracy,
@@ -1978,6 +2044,8 @@ export class PlayerImpl implements Player {
       tradeGold: this._tradeGold,
       trainGold: this._trainGold,
       piracyGold: this._piracyGold,
+      economyIncome: this._economyIncome,
+      tradeCredits: this._tradeCredits,
       goldEarned: this._goldEarned,
       markedTraitorTick: this.markedTraitorTick,
       markedDoomsdayClockTick: this.markedDoomsdayClockTick,
@@ -2050,6 +2118,11 @@ export class PlayerImpl implements Player {
     this._tradeGold = s.tradeGold;
     this._trainGold = s.trainGold;
     this._piracyGold = s.piracyGold;
+    this._economyIncome = s.economyIncome ?? [0n, 0n, 0n, 0n];
+    this._tradeCredits = s.tradeCredits ?? 0n;
+    this._economyWire = this.mg.config().industrialEconomy()
+      ? this._economyIncome.map(Number)
+      : undefined;
     this._goldEarned = s.goldEarned;
     this.markedTraitorTick = s.markedTraitorTick;
     this.markedDoomsdayClockTick = s.markedDoomsdayClockTick;
@@ -2125,6 +2198,10 @@ export const PlayerSnapshot = snapshotType({
     tradeGold: z.bigint(),
     trainGold: z.bigint(),
     piracyGold: z.bigint(),
+    economyIncome: z
+      .tuple([z.bigint(), z.bigint(), z.bigint(), z.bigint()])
+      .optional(),
+    tradeCredits: z.bigint().optional(),
     goldEarned: z.bigint(),
     markedTraitorTick: zInt(),
     markedDoomsdayClockTick: zInt(),

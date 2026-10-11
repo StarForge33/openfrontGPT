@@ -12,6 +12,7 @@ import { PlayerLike } from "@openfront/engine-api/game/ReadViews";
 import { TeamCountConfig } from "@openfront/engine-api/Schemas";
 import { NukeType } from "@openfront/engine-api/StatsSchemas";
 import { Config } from "@openfront/engine-lib/configuration/Config";
+import { industrialBuildingCost } from "@openfront/engine-lib/configuration/IndustrialEconomy";
 import { exp, log, pow2 } from "@openfront/engine-lib/DetMath";
 import {
   assertNever,
@@ -171,6 +172,8 @@ export class EngineConfig extends Config {
     return this._gameConfig.goldMultiplier ?? 1;
   }
   startingGold(playerInfo: PlayerInfo): Gold {
+    if (this.industrialEconomy())
+      return BigInt(this._gameConfig.startingGold ?? 150_000);
     if (playerInfo.playerType === PlayerType.Bot) {
       return 0n;
     }
@@ -294,6 +297,7 @@ export class EngineConfig extends Config {
 
   private hasInfiniteGoldFor(player: PlayerLike): boolean {
     if (this.infiniteGold()) return true;
+    if (this.industrialEconomy()) return false;
     const hc = this._gameConfig.hostCheats;
     return (hc?.infiniteGold ?? false) && player.isLobbyCreator();
   }
@@ -309,6 +313,35 @@ export class EngineConfig extends Config {
   }
 
   private unitCost(type: UnitType): EngineUnitInfo["cost"] {
+    if (this.industrialEconomy()) {
+      const rules = this.economyRules();
+      if (
+        type === UnitType.Factory ||
+        type === UnitType.Port ||
+        type === UnitType.City
+      ) {
+        const base =
+          type === UnitType.Factory
+            ? rules.factoryCost
+            : rules.infrastructureCost;
+        return (_game, player, extra = 0) =>
+          BigInt(
+            industrialBuildingCost(base, player.unitsConstructed(type) + extra),
+          );
+      }
+      const nuclear = new Map<UnitType, number>([
+        [UnitType.AtomBomb, 750_000],
+        [UnitType.HydrogenBomb, 5_000_000],
+        [UnitType.MIRV, 25_000_000],
+        [UnitType.MissileSilo, 1_000_000],
+      ]).get(type);
+      if (nuclear !== undefined)
+        return (game) =>
+          BigInt(nuclear * rules.nuclearCostMultiplier) +
+          (type === UnitType.MIRV
+            ? BigInt(game.mirvsLaunched()) * 15_000_000n
+            : 0n);
+    }
     switch (type) {
       case UnitType.Warship:
         return this.costWrapper(
@@ -372,6 +405,7 @@ export class EngineConfig extends Config {
 
   private hasInfiniteTroopsForInfo(playerInfo: PlayerInfo): boolean {
     if (this.infiniteTroops()) return true;
+    if (this.industrialEconomy()) return false;
     return (
       (this._gameConfig.hostCheats?.infiniteTroops ?? false) &&
       playerInfo.isLobbyCreator
@@ -380,6 +414,7 @@ export class EngineConfig extends Config {
 
   private goldMultiplierFor(player: PlayerLike): number {
     const base = this.goldMultiplier();
+    if (this.industrialEconomy()) return base;
     const hc = this._gameConfig.hostCheats;
     if (hc?.goldMultiplier && player.isLobbyCreator()) {
       return hc.goldMultiplier;
@@ -400,6 +435,7 @@ export class EngineConfig extends Config {
 
   private startingGoldFor(playerInfo: PlayerInfo): Gold {
     const base = BigInt(this._gameConfig.startingGold ?? 0);
+    if (this.industrialEconomy()) return base;
     const hc = this._gameConfig.hostCheats;
     if (hc?.startingGold && playerInfo.isLobbyCreator) {
       return base + BigInt(hc.startingGold);
@@ -617,6 +653,7 @@ export class EngineConfig extends Config {
   }
 
   startManpower(playerInfo: PlayerInfo): number {
+    if (this.industrialEconomy()) return 25_000;
     if (playerInfo.playerType === PlayerType.Bot) {
       return 10_000;
     }
@@ -638,6 +675,14 @@ export class EngineConfig extends Config {
   }
 
   goldAdditionRate(player: PlayerLike): Gold {
+    if (this.industrialEconomy())
+      return BigInt(
+        Math.floor(
+          (this.economyRules().baseGoldPerSecond *
+            this.goldMultiplierFor(player)) /
+            10,
+        ),
+      );
     const multiplier = this.goldMultiplierFor(player);
     let baseRate: bigint;
     if (player.type() === PlayerType.Bot) {

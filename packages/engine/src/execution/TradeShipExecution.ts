@@ -33,6 +33,7 @@ export class TradeShipExecution implements Execution {
   private tilesTraveled = 0;
   private motionPlanId = 1;
   private motionPlanDst: TileRef | null = null;
+  private domestic = false;
 
   constructor(
     private origOwner: Player,
@@ -42,6 +43,9 @@ export class TradeShipExecution implements Execution {
 
   init(mg: Game, ticks: number): void {
     this.mg = mg;
+    this.domestic =
+      mg.config().industrialEconomy() &&
+      this.srcPort.owner() === this._dstPort.owner();
     const stagger = mg.nextShipStagger("tradeShip");
     this.pathFinder = new WaterPathFinder(mg, stagger, true); // memoized: port tile to port tile repeats
   }
@@ -91,7 +95,7 @@ export class TradeShipExecution implements Execution {
 
     // If a player captures another player's port while trading we should delete
     // the ship.
-    if (dstPortOwner.id() === this.srcPort.owner().id()) {
+    if (!this.domestic && dstPortOwner.id() === this.srcPort.owner().id()) {
       this.tradeShip.delete(false);
       this.active = false;
       return;
@@ -99,7 +103,14 @@ export class TradeShipExecution implements Execution {
 
     if (
       !this.wasCaptured &&
-      (!this._dstPort.isActive() || !tradeShipOwner.canTrade(dstPortOwner))
+      ((this.mg.config().industrialEconomy() &&
+        (!this.srcPort.isActive() ||
+          this.srcPort.owner() !== this.origOwner ||
+          !this._dstPort.isActive() ||
+          this._dstPort.isUnderConstruction())) ||
+        (this.domestic
+          ? dstPortOwner !== this.origOwner
+          : !tradeShipOwner.canTrade(dstPortOwner)))
     ) {
       this.tradeShip.delete(false);
       this.active = false;
@@ -183,9 +194,23 @@ export class TradeShipExecution implements Execution {
   private complete() {
     this.active = false;
     this.tradeShip!.delete(false);
-    const gold = this.mg
+    let gold = this.mg
       .config()
       .tradeShipGold(this.tilesTraveled, this.tradeShip!.owner());
+
+    if (this.wasCaptured && this.mg.config().industrialEconomy()) {
+      // Piracy preserves a bounded cargo reward; it cannot mint the original
+      // game's enormous payout repeatedly by exchanging captured ships.
+      const rules = this.mg.config().economyRules();
+      const capacity = BigInt(
+        Math.floor(
+          rules.portTradeGoldPerSecond *
+            rules.tradeBufferSeconds *
+            this.mg.config().goldMultiplier(),
+        ),
+      );
+      if (gold > capacity) gold = capacity;
+    }
 
     if (this.wasCaptured && this.tradeShip!.owner() === this.origOwner) {
       // Retaken by its original owner: the payout stands, but nobody pirated it.
@@ -210,14 +235,31 @@ export class TradeShipExecution implements Execution {
         .stats()
         .boatCapturedTrade(this.tradeShip!.owner(), this.origOwner, gold);
     } else {
-      this.srcPort.owner().addGold(gold, this.srcPort.tile());
-      this._dstPort.owner().addGold(gold, this._dstPort.tile());
-      this.srcPort.owner().addTradeGold(gold);
-      this._dstPort.owner().addTradeGold(gold);
+      const sourceOwner = this.srcPort.owner();
+      const destinationOwner = this._dstPort.owner();
+      if (!this.mg.config().industrialEconomy()) {
+        sourceOwner.addGold(gold, this.srcPort.tile());
+        destinationOwner.addGold(gold, this._dstPort.tile());
+        sourceOwner.addTradeGold(gold);
+        destinationOwner.addTradeGold(gold);
+        this.mg.stats().boatArriveTrade(sourceOwner, destinationOwner, gold);
+        return;
+      }
+      const sourceGold = sourceOwner.settleTradeGold(
+        gold,
+        this.domestic,
+        this.srcPort.tile(),
+      );
+      const destinationGold =
+        sourceOwner === destinationOwner
+          ? 0n
+          : destinationOwner.settleTradeGold(gold, false, this._dstPort.tile());
+      sourceOwner.addTradeGold(sourceGold);
+      destinationOwner.addTradeGold(destinationGold);
       // Record stats
       this.mg
         .stats()
-        .boatArriveTrade(this.srcPort.owner(), this._dstPort.owner(), gold);
+        .boatArriveTrade(sourceOwner, destinationOwner, sourceGold);
     }
     return;
   }
@@ -237,6 +279,7 @@ export class TradeShipExecution implements Execution {
   snapshot(w: SnapshotWriter): ExecRecord {
     return TradeShipExecutionSnapshot.write({
       active: this.active,
+      domestic: this.domestic,
       initialized: this.mg !== undefined,
       tradeShip: this.tradeShip === undefined ? null : w.unit(this.tradeShip),
       wasCaptured: this.wasCaptured,
@@ -255,6 +298,7 @@ export class TradeShipExecution implements Execution {
 
   restoreSnapshot(s: TradeShipExecutionState, r: SnapshotReader): void {
     this.active = s.active;
+    this.domestic = s.domestic ?? false;
     if (s.initialized) this.mg = r.game;
     this.tradeShip = s.tradeShip === null ? undefined : r.unit(s.tradeShip);
     this.wasCaptured = s.wasCaptured;
@@ -272,6 +316,7 @@ export class TradeShipExecution implements Execution {
 
 const TradeShipExecutionStateSchema = z.object({
   active: z.boolean(),
+  domestic: z.boolean().optional(),
   initialized: z.boolean(),
   tradeShip: zRef().nullable(),
   wasCaptured: z.boolean(),

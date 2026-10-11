@@ -1,6 +1,7 @@
 import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   GameType,
+  Nation,
   PlayerInfo,
   PlayerType,
   SpawnArea,
@@ -22,6 +23,7 @@ import type {
   SnapshotReader,
   SnapshotWriter,
 } from "../snapshot/SnapshotContext";
+import { NationExecution } from "./NationExecution";
 import { PlayerExecution } from "./PlayerExecution";
 import { TribeExecution } from "./TribeExecution";
 import { getSpawnTiles } from "./Util";
@@ -110,7 +112,14 @@ export class SpawnExecution implements Execution {
     if (!player.hasSpawned()) {
       this.mg.addExecution(new PlayerExecution(player));
       if (player.type() === PlayerType.Bot) {
-        this.mg.addExecution(new TribeExecution(player));
+        this.mg.addExecution(
+          this.mg.config().industrialEconomy()
+            ? new NationExecution(
+                "aindustry",
+                new Nation(undefined, this.playerInfo),
+              )
+            : new TribeExecution(player),
+        );
       }
     }
 

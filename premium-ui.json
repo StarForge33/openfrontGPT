@@ -1,0 +1,7 @@
+{
+  "profile": "product-admin",
+  "sourceRoots": ["src/client/hud/layers"],
+  "requiredCapabilities": ["Form", "Select/Listbox", "Scrollbar", "Toast"],
+  "canonicalMap": "UX-CONTRACT.md",
+  "evidence": { "failurePaths": "tests/core/IndustrialEconomy.test.ts" }
+}

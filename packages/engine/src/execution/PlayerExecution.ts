@@ -95,7 +95,10 @@ export class PlayerExecution implements Execution {
     const troopInc = this.config.troopIncreaseRate(this.player);
     this.player.addTroops(troopInc);
     const goldFromWorkers = this.config.goldAdditionRate(this.player);
-    this.player.addGold(goldFromWorkers);
+    if (this.config.industrialEconomy()) {
+      this.player.addEconomyGold("base", goldFromWorkers);
+      this.player.accrueIndustrialEconomy();
+    } else this.player.addGold(goldFromWorkers);
 
     // Record stats
     this.mg.stats().goldWork(this.player, goldFromWorkers);

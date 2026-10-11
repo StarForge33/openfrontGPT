@@ -14,12 +14,6 @@ export const DIFFICULTY_TROOP_PERCENT: Record<Difficulty, number> = {
   [Difficulty.Impossible]: 125,
 };
 
-/** Difficulties that public games are hosted on (see MapPlaylist). */
-const DIFFICULTIES_WITH_NOTE: ReadonlySet<Difficulty> = new Set([
-  Difficulty.Medium,
-  Difficulty.Hard,
-]);
-
 @customElement("difficulty-info")
 export class DifficultyInfo extends LitElement {
   @property({ type: String }) difficultyKey = "";
@@ -32,16 +26,12 @@ export class DifficultyInfo extends LitElement {
 
   render() {
     if (this.disabled) return nothing;
-    const difficulty = this.difficultyKey as Difficulty;
-    const percent = DIFFICULTY_TROOP_PERCENT[difficulty];
-    if (percent === undefined) return nothing;
-
-    const key = this.difficultyKey.toLowerCase();
-    const troops =
-      percent === 100
-        ? translateText("difficulty.info_troops_same")
-        : translateText("difficulty.info_troops", { percent });
-
+    const descriptions: Record<string, string> = {
+      Easy: "Боты реагируют медленно, осторожно атакуют и строят простую экономику.",
+      Medium:
+        "Боты развивают производство, торговлю и оборону, выбирают выгодные атаки.",
+      Hard: "Боты оценивают окупаемость, защищают перевозки флотом и атакуют слабые границы.",
+    };
     // Same strip/bubble layout as <cosmetic-info>: the strip spans the card so
     // the bubble (right-aligned under the "?") is capped at the card's width
     // and wraps, instead of running past the modal edge and getting clipped.
@@ -62,17 +52,10 @@ export class DifficultyInfo extends LitElement {
         role="tooltip"
         class="pointer-events-none absolute right-0 top-8 hidden w-max max-w-full flex-col gap-1 whitespace-normal rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-left text-xs normal-case tracking-normal text-white/90 shadow-xl group-hover/difficulty-info:flex group-focus-within/difficulty-info:flex"
       >
-        <div>
-          ${translateText("difficulty.info", {
-            smarts: translateText(`difficulty.info_smarts_${key}`),
-            troops,
-          })}
+        <div>${descriptions[this.difficultyKey] ?? descriptions.Medium}</div>
+        <div class="text-white/60">
+          Ресурсы и предел населения одинаковы для всех.
         </div>
-        ${DIFFICULTIES_WITH_NOTE.has(difficulty)
-          ? html`<div class="text-white/60">
-              ${translateText(`difficulty.info_note_${key}`)}
-            </div>`
-          : nothing}
       </div>
     </div>`;
   }

@@ -49,6 +49,9 @@ export class ControlPanel extends LitElement implements Controller {
   @state()
   private _gold: Gold;
 
+  @state() private economyRates: number[] = [0, 0, 0, 0];
+  private economySamples: { tick: number; income: number[] }[] = [];
+
   @state()
   private _attackingTroops: number = 0;
 
@@ -129,6 +132,22 @@ export class ControlPanel extends LitElement implements Controller {
     const config = this.game.config();
     this._maxTroops = config.maxTroops(player);
     this._gold = player.gold();
+    const income = player.state.economyIncome;
+    const tick = this.game.ticks();
+    if (
+      income &&
+      (this.economySamples.length === 0 ||
+        tick - this.economySamples[this.economySamples.length - 1].tick >= 10)
+    ) {
+      this.economySamples.push({ tick, income: [...income] });
+      while (this.economySamples.length > 121) this.economySamples.shift();
+      const first = this.economySamples[0];
+      const elapsed = tick - first.tick;
+      if (elapsed > 0)
+        this.economyRates = income.map(
+          (value, i) => (Math.max(0, value - first.income[i]) * 600) / elapsed,
+        );
+    }
     this._troops = player.troops();
     this._attackingTroops = player
       .outgoingAttacks()
@@ -689,6 +708,42 @@ export class ControlPanel extends LitElement implements Controller {
       >
         <div class="lg:hidden">${this.renderMobile()}</div>
         <div class="hidden lg:block">${this.renderDesktop()}</div>
+        ${this.game?.config().industrialEconomy()
+          ? html` <details
+              class="mt-1 rounded bg-boxBackground p-2 text-xs text-white/90"
+              data-economy-panel
+            >
+              <summary
+                class="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
+              >
+                Экономика ·
+                ${renderNumber(
+                  Math.round(this.economyRates.reduce((a, b) => a + b, 0)),
+                )}
+                золота/мин
+              </summary>
+              <div class="grid grid-cols-2 gap-x-4 gap-y-1 pt-2">
+                ${[
+                  "Базовый доход",
+                  "Производство",
+                  "Внутренние перевозки",
+                  "Внешняя торговля",
+                ].map(
+                  (label, i) =>
+                    html`<span>${label}</span
+                      ><span class="text-right tabular-nums"
+                        >${renderNumber(
+                          Math.round(this.economyRates[i]),
+                        )}/мин</span
+                      >`,
+                )}
+              </div>
+              <p class="mt-2 text-white/60">
+                Фактический доход за последние 2 минуты. Заводы работают без
+                торговли.
+              </p>
+            </details>`
+          : ""}
       </div>
     `;
   }

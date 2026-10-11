@@ -31,6 +31,14 @@ class TradeStationStopHandler implements TrainStopHandler {
   ): void {
     const stationOwner = station.unit.owner();
     const trainOwner = trainExecution.owner();
+    const industrial = mg.config().industrialEconomy?.() ?? false;
+    if (
+      industrial &&
+      (!station.isActive() ||
+        station.unit.isUnderConstruction() ||
+        !station.tradeAvailable(trainOwner))
+    )
+      return;
     const gold = mg
       .config()
       .trainGold(
@@ -40,13 +48,23 @@ class TradeStationStopHandler implements TrainStopHandler {
       );
     // Share revenue with the station owner if it's not the current player
     if (trainOwner !== stationOwner) {
-      stationOwner.addGold(gold, station.tile());
-      stationOwner.addTrainGold(gold);
-      mg.stats().trainExternalTrade(stationOwner, gold);
+      const received = industrial
+        ? stationOwner.settleTradeGold(gold, false, station.tile())
+        : gold;
+      if (!industrial) stationOwner.addGold(gold, station.tile());
+      stationOwner.addTrainGold(received);
+      mg.stats().trainExternalTrade(stationOwner, received);
     }
-    trainOwner.addGold(gold, station.tile());
-    trainOwner.addTrainGold(gold);
-    mg.stats().trainSelfTrade(trainOwner, gold);
+    const received = industrial
+      ? trainOwner.settleTradeGold(
+          gold,
+          trainOwner === stationOwner,
+          station.tile(),
+        )
+      : gold;
+    if (!industrial) trainOwner.addGold(gold, station.tile());
+    trainOwner.addTrainGold(received);
+    mg.stats().trainSelfTrade(trainOwner, received);
   }
 }
 
@@ -55,7 +73,10 @@ class FactoryStopHandler implements TrainStopHandler {
     mg: Game,
     station: TrainStation,
     trainExecution: TrainExecution,
-  ): void {}
+  ): void {
+    if (mg.config().industrialEconomy?.())
+      new TradeStationStopHandler().onStop(mg, station, trainExecution);
+  }
 }
 
 export function createTrainStopHandlers(

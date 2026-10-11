@@ -74,6 +74,7 @@ export interface PlayerState {
   piracyGold: number;
   /** Cumulative gold received from all sources (live). */
   goldEarned: number;
+  economyIncome?: number[];
   troops: number;
   isTraitor: boolean;
   traitorRemainingTicks: number;

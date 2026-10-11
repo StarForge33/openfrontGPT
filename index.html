@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <title data-i18n="main.title">OpenFront (ALPHA)</title>
+    <title>OpenFront Industrial — промышленная стратегия</title>
     <link rel="manifest" href="<%- manifestHref %>" />
     <link rel="icon" type="image/svg+xml" href="<%- faviconHref %>" />
 
@@ -169,6 +169,7 @@
     -->
     <script>
       window.BOOTSTRAP_CONFIG = {
+        standalone: <%- typeof standalone !== "undefined" ? standalone : "false" %>,
         gitCommit: <%- gitCommit %>,
         assetManifest: <%- assetManifest %>,
         cdnBase: <%- cdnBase %>,
@@ -200,6 +201,7 @@
       );
     </script>
 
+    <% if (typeof standalone === "undefined" || standalone !== "true") { %>
     <!-- CrazyGames SDK -->
     <script
       src="https://sdk.crazygames.com/crazygames-sdk-v3.js"
@@ -255,6 +257,7 @@
 
       gtag("config", "G-WQGQQ8RDN4");
     </script>
+    <% } %>
   </head>
 
   <body
@@ -591,13 +594,13 @@
       });
     </script>
 
+    <% if (typeof standalone === "undefined" || standalone !== "true") { %>
     <!-- Analytics -->
     <script
       defer
       src="https://static.cloudflareinsights.com/beacon.min.js"
       data-cf-beacon='{"token": "03d93e6fefb349c28ee69b408fa25a13"}'
     ></script>
-    <script type="module" src="/src/client/Main.ts"></script>
     <footer>
       <script
         data-cfasync="false"
@@ -605,5 +608,7 @@
         src="//cdn.intergient.com/1025558/75940/ramp.js"
       ></script>
     </footer>
+    <% } %>
+    <script type="module" src="/src/client/Main.ts"></script>
   </body>
 </html>

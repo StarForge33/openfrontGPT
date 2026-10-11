@@ -10,6 +10,7 @@ import { PersistentIdSchema } from "@openfront/shared/WireSchemas";
 import { jwtVerify } from "jose";
 import { z } from "zod";
 import { ServerEnv } from "./ServerEnv";
+import { verifyStandaloneSession } from "./StandaloneSession";
 
 type TokenVerificationResult =
   | {
@@ -22,6 +23,12 @@ type TokenVerificationResult =
 export async function verifyClientToken(
   token: string,
 ): Promise<TokenVerificationResult> {
+  if (ServerEnv.isStandalone()) {
+    const persistentId = await verifyStandaloneSession(token);
+    return persistentId
+      ? { type: "success", persistentId, claims: null }
+      : { type: "error", message: "Invalid guest session" };
+  }
   if (PersistentIdSchema.safeParse(token).success) {
     if (ServerEnv.env() === GameEnv.Dev) {
       return { type: "success", persistentId: token, claims: null };
